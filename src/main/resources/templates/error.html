@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('Ошибка')}"></head>
+<body>
+
+<header th:replace="~{fragments/header :: nav}"></header>
+
+<main class="container page">
+    <div class="empty-state">
+        <div class="empty-emoji">🍬</div>
+        <h1 th:text="${status} ?: 'Ошибка'">Ошибка</h1>
+        <p class="muted" th:text="${error} ?: 'Что-то пошло не так'">Что-то пошло не так</p>
+        <a class="btn btn-primary" th:href="@{/products}">На витрину</a>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/header :: footer}"></footer>
+
+</body>
+</html>

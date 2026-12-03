@@ -1,0 +1,26 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:sweet-shop-test;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+  h2:
+    console:
+      enabled: false
+
+  thymeleaf:
+    cache: false
+
+  web:
+    locale: ru_RU
+    locale-resolver: fixed
+
+logging:
+  level:
+    dev.sweetshop: WARN
+    org.hibernate.SQL: WARN

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('Вход')}"></head>
+<body class="auth-body">
+
+<main class="auth-wrap">
+    <div class="auth-card">
+        <a class="brand" th:href="@{/products}">
+            <span class="brand-mark">🍬</span> Sweet Shop
+        </a>
+
+        <h1>Вход</h1>
+        <p class="muted">Войдите, чтобы собирать корзину и оплачивать заказы.</p>
+
+        <div class="flash flash-error" th:if="${param.error}">Неверный логин или пароль.</div>
+        <div class="flash flash-success" th:if="${param.logout}">Вы вышли из аккаунта.</div>
+        <div class="flash flash-success" th:if="${success}" th:text="${success}"></div>
+
+        <form th:action="@{/login}" method="post" class="stack">
+            <label>
+                Логин
+                <input type="text" name="username" autocomplete="username" required autofocus>
+            </label>
+            <label>
+                Пароль
+                <input type="password" name="password" autocomplete="current-password" required>
+            </label>
+            <button class="btn btn-primary btn-block" type="submit">Войти</button>
+        </form>
+
+        <p class="hint">Нет аккаунта? <a th:href="@{/register}">Зарегистрироваться</a></p>
+
+        <div class="demo-box">
+            <strong>Демо-доступ</strong>
+            <span>demo / demo123</span>
+            <span>admin / admin123</span>
+        </div>
+    </div>
+</main>
+
+</body>
+</html>

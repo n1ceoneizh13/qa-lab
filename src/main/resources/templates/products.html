@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('Витрина')}"></head>
+<body>
+
+<header th:replace="~{fragments/header :: nav}"></header>
+
+<main class="container page">
+    <section class="hero">
+        <div class="hero-text">
+            <p class="eyebrow">Свежая поставка</p>
+            <h1>Сладкая витрина</h1>
+            <p class="muted">
+                Пять легендарных батончиков по 10 штук каждого.
+                Собирайте корзину и оплачивайте картой — баланс проверит сервер.
+            </p>
+        </div>
+        <div class="hero-art" aria-hidden="true">🍫</div>
+    </section>
+
+    <div class="flash flash-success" th:if="${success}" th:text="${success}"></div>
+    <div class="flash flash-error" th:if="${error}" th:text="${error}"></div>
+
+    <section class="product-grid" aria-label="Товары">
+        <article class="product-card" th:each="product : ${products}"
+                 th:style="|--accent: ${product.color}|">
+            <div class="product-art">
+                <span th:text="${product.emoji}">🍫</span>
+            </div>
+            <div class="product-body">
+                <h2 th:text="${product.name}">Snickers</h2>
+                <p class="product-desc" th:text="${product.description}">Описание</p>
+
+                <div class="product-meta">
+                    <span class="price"
+                          th:text="${#numbers.formatDecimal(product.price, 1, 2)} + ' ₽'">89,90 ₽</span>
+                    <span class="stock"
+                          th:classappend="${product.stock == 0 ? ' stock-out' : ''}"
+                          th:text="${product.stock > 0 ? 'осталось ' + product.stock : 'нет в наличии'}">
+                        осталось 10
+                    </span>
+                </div>
+
+                <form class="add-form" th:action="@{/cart/add}" method="post">
+                    <input type="hidden" name="productId" th:value="${product.id}">
+                    <label class="qty">
+                        <span class="sr-only">Количество</span>
+                        <input type="number" name="quantity" value="1" min="1"
+                               th:max="${product.stock}" th:disabled="${product.stock == 0}">
+                    </label>
+                    <button class="btn btn-primary" type="submit"
+                            th:disabled="${product.stock == 0}">В корзину</button>
+                </form>
+            </div>
+        </article>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/header :: footer}"></footer>
+
+</body>
+</html>

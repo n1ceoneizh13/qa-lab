@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('Корзина')}"></head>
+<body>
+
+<header th:replace="~{fragments/header :: nav}"></header>
+
+<main class="container page">
+    <div class="page-head">
+        <h1>Корзина</h1>
+        <a class="link-btn" th:href="@{/products}">← Продолжить покупки</a>
+    </div>
+
+    <div class="flash flash-error" th:if="${error}" th:text="${error}"></div>
+
+    <div class="cart-layout" th:if="${!lines.isEmpty()}">
+        <section class="cart-items">
+            <div class="cart-row" th:each="line : ${lines}">
+                <div class="cart-art" th:style="|background: ${line.color}22|"
+                     th:text="${line.emoji}">🍫</div>
+
+                <div class="cart-info">
+                    <h2 th:text="${line.name}">Snickers</h2>
+                    <p class="muted"
+                       th:text="${#numbers.formatDecimal(line.unitPrice, 1, 2)} + ' ₽ за штуку'">89,90 ₽</p>
+                </div>
+
+                <div class="qty-control">
+                    <form th:action="@{/cart/update}" method="post" class="inline-form">
+                        <input type="hidden" name="itemId" th:value="${line.itemId}">
+                        <input type="hidden" name="quantity" th:value="${line.quantity - 1}">
+                        <button class="qty-btn" type="submit" th:disabled="${line.quantity <= 1}"
+                                aria-label="Уменьшить количество">−</button>
+                    </form>
+
+                    <span class="qty-value" th:text="${line.quantity}">1</span>
+
+                    <form th:action="@{/cart/update}" method="post" class="inline-form">
+                        <input type="hidden" name="itemId" th:value="${line.itemId}">
+                        <input type="hidden" name="quantity" th:value="${line.quantity + 1}">
+                        <button class="qty-btn" type="submit" th:disabled="${line.quantity >= line.stock}"
+                                aria-label="Увеличить количество">+</button>
+                    </form>
+                </div>
+
+                <div class="cart-line-total"
+                     th:text="${#numbers.formatDecimal(line.lineTotal, 1, 2)} + ' ₽'">89,90 ₽</div>
+
+                <form th:action="@{/cart/remove}" method="post" class="inline-form">
+                    <input type="hidden" name="itemId" th:value="${line.itemId}">
+                    <button class="link-btn danger" type="submit">Удалить</button>
+                </form>
+            </div>
+        </section>
+
+        <aside class="summary">
+            <h2>Итого</h2>
+            <div class="summary-row">
+                <span>Товары</span>
+                <span th:text="${#numbers.formatDecimal(total, 1, 2)} + ' ₽'">0 ₽</span>
+            </div>
+            <div class="summary-row">
+                <span>Доставка</span>
+                <span>бесплатно</span>
+            </div>
+            <div class="summary-total">
+                <span>К оплате</span>
+                <strong th:text="${#numbers.formatDecimal(total, 1, 2)} + ' ₽'">0 ₽</strong>
+            </div>
+            <a class="btn btn-primary btn-block" th:href="@{/checkout}">Перейти к оплате</a>
+            <form th:action="@{/cart/clear}" method="post">
+                <button class="link-btn" type="submit">Очистить корзину</button>
+            </form>
+        </aside>
+    </div>
+
+    <div class="empty-state" th:if="${lines.isEmpty()}">
+        <div class="empty-emoji">🛒</div>
+        <h2>Корзина пуста</h2>
+        <p class="muted">Самое время выбрать что-нибудь сладкое.</p>
+        <a class="btn btn-primary" th:href="@{/products}">На витрину</a>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/header :: footer}"></footer>
+
+</body>
+</html>

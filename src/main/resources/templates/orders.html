@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('Мои заказы')}"></head>
+<body>
+
+<header th:replace="~{fragments/header :: nav}"></header>
+
+<main class="container page">
+    <div class="page-head">
+        <h1>Мои заказы</h1>
+        <a class="link-btn" th:href="@{/products}">← На витрину</a>
+    </div>
+
+    <div class="empty-state" th:if="${orders.isEmpty()}">
+        <div class="empty-emoji">🧾</div>
+        <h2>Заказов пока нет</h2>
+        <p class="muted">Оформите первый заказ — он появится здесь.</p>
+        <a class="btn btn-primary" th:href="@{/products}">Выбрать сладости</a>
+    </div>
+
+    <div class="order-list" th:unless="${orders.isEmpty()}">
+        <a class="order-row" th:each="order : ${orders}"
+           th:href="@{/orders/{id}(id=${order.id})}">
+            <span class="order-number" th:text="${'#' + order.number}">#1001</span>
+            <span class="muted" th:text="${order.createdAtLabel}">01.01.2026 12:00</span>
+            <span class="pill" th:text="${order.status}">PAID</span>
+            <span class="muted"
+                  th:text="${order.cardBrand + ' •••• ' + order.cardLastFour}">MIR •••• 4417</span>
+            <strong th:text="${#numbers.formatDecimal(order.total, 1, 2)} + ' ₽'">0 ₽</strong>
+        </a>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/header :: footer}"></footer>
+
+</body>
+</html>

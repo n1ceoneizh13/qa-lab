@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head(${'Заказ #' + order.number})}"></head>
+<body>
+
+<header th:replace="~{fragments/header :: nav}"></header>
+
+<main class="container page">
+    <div class="success-hero" th:if="${param.paid != null}">
+        <div class="success-emoji">🎉</div>
+        <h1>Оплата прошла</h1>
+        <p class="muted">
+            Заказ <strong th:text="${'#' + order.number}">#1001</strong> оплачен картой
+            <span th:text="${order.cardBrand + ' •••• ' + order.cardLastFour}">MIR •••• 4417</span>.
+        </p>
+    </div>
+
+    <div class="page-head" th:if="${param.paid == null}">
+        <h1 th:text="${'Заказ #' + order.number}">Заказ #1001</h1>
+        <a class="link-btn" th:href="@{/orders}">← Все заказы</a>
+    </div>
+
+    <div class="panel">
+        <div class="summary-row">
+            <span>Статус</span>
+            <span class="pill" th:text="${order.status}">PAID</span>
+        </div>
+        <div class="summary-row">
+            <span>Дата</span>
+            <span th:text="${order.createdAtLabel}">01.01.2026 12:00</span>
+        </div>
+        <div class="summary-row">
+            <span>Карта</span>
+            <span th:text="${order.cardBrand + ' •••• ' + order.cardLastFour}">MIR •••• 4417</span>
+        </div>
+
+        <table class="items-table">
+            <thead>
+            <tr>
+                <th>Товар</th>
+                <th class="right">Цена</th>
+                <th class="right">Кол-во</th>
+                <th class="right">Сумма</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="item : ${order.items}">
+                <td th:text="${item.productName}">Snickers</td>
+                <td class="right"
+                    th:text="${#numbers.formatDecimal(item.unitPrice, 1, 2)} + ' ₽'">89,90 ₽</td>
+                <td class="right" th:text="${item.quantity}">1</td>
+                <td class="right"
+                    th:text="${#numbers.formatDecimal(item.lineTotal, 1, 2)} + ' ₽'">89,90 ₽</td>
+            </tr>
+            </tbody>
+        </table>
+
+        <div class="summary-total">
+            <span>Итого</span>
+            <strong th:text="${#numbers.formatDecimal(order.total, 1, 2)} + ' ₽'">0 ₽</strong>
+        </div>
+    </div>
+
+    <a class="btn btn-primary" th:href="@{/products}">Вернуться на витрину</a>
+</main>
+
+<footer th:replace="~{fragments/header :: footer}"></footer>
+
+</body>
+</html>

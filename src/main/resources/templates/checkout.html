@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('Оплата')}"></head>
+<body>
+
+<header th:replace="~{fragments/header :: nav}"></header>
+
+<main class="container page">
+    <div class="page-head">
+        <h1>Оплата</h1>
+        <a class="link-btn" th:href="@{/cart}">← Вернуться в корзину</a>
+    </div>
+
+    <div class="flash flash-error" th:if="${error}" th:text="${error}"></div>
+
+    <div class="checkout-layout">
+        <section class="panel">
+            <h2>Способ оплаты</h2>
+            <p class="muted">Выберите карту. Баланс и остатки проверяются на сервере.</p>
+
+            <form th:action="@{/checkout/pay}" method="post" id="pay-form">
+                <label class="card-option" th:each="card : ${cards}"
+                       th:attr="data-balance=${card.balance}">
+                    <input type="radio" name="cardId" th:value="${card.id}" required>
+                    <span class="card-brand" th:text="${card.brand}">MIR</span>
+                    <span class="card-number" th:text="${card.maskedNumber}">•••• 4417</span>
+                    <span class="card-holder" th:text="${card.holder}">DEMO BUYER</span>
+                    <span class="card-balance"
+                          th:text="${#numbers.formatDecimal(card.balance, 1, 2)} + ' ₽'">1500 ₽</span>
+                </label>
+
+                <button class="btn btn-primary btn-block" type="submit">
+                    Оплатить <span th:text="${#numbers.formatDecimal(total, 1, 2)} + ' ₽'">0 ₽</span>
+                </button>
+            </form>
+
+            <p class="hint" th:if="${cards.isEmpty()}">
+                У вас нет карт. <a th:href="@{/register}">Создайте аккаунт</a>, чтобы получить демо-карту.
+            </p>
+        </section>
+
+        <aside class="summary">
+            <h2>Ваш заказ</h2>
+            <div class="summary-row" th:each="line : ${lines}">
+                <span th:text="${line.name + ' × ' + line.quantity}">Snickers × 1</span>
+                <span th:text="${#numbers.formatDecimal(line.lineTotal, 1, 2)} + ' ₽'">89,90 ₽</span>
+            </div>
+            <div class="summary-total">
+                <span>Итого</span>
+                <strong th:text="${#numbers.formatDecimal(total, 1, 2)} + ' ₽'">0 ₽</strong>
+            </div>
+            <p class="hint">После оплаты заказ появится в разделе «Заказы».</p>
+        </aside>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/header :: footer}"></footer>
+
+<script th:inline="javascript">
+    const total = /*[[${total}]]*/ 0;
+    document.querySelectorAll('.card-option').forEach((option) => {
+        const balance = Number(option.dataset.balance);
+        if (balance < total) {
+            option.classList.add('is-disabled');
+            option.querySelector('input').disabled = true;
+            option.title = 'Недостаточно средств на этой карте';
+        }
+    });
+</script>
+
+</body>
+</html>

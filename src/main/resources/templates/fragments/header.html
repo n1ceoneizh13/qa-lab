@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(pageTitle)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${pageTitle} + ' · Sweet Shop'">Sweet Shop</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍬</text></svg>">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+
+<header th:fragment="nav" class="topbar">
+    <div class="container topbar-inner">
+        <a class="brand" th:href="@{/products}">
+            <span class="brand-mark">🍬</span>
+            Sweet Shop
+        </a>
+
+        <nav class="nav-links">
+            <a th:href="@{/products}">Витрина</a>
+            <a th:href="@{/orders}" th:if="${currentUser != null}">Заказы</a>
+        </nav>
+
+        <div class="nav-actions" th:if="${currentUser != null}">
+            <a class="cart-link" th:href="@{/cart}">
+                Корзина
+                <span class="badge" th:text="${cartCount}"
+                      th:classappend="${cartCount == 0 ? ' is-empty' : ''}">0</span>
+            </a>
+            <span class="user-name" th:text="${currentUser}">demo</span>
+            <form th:action="@{/logout}" method="post" class="inline-form">
+                <button type="submit" class="link-btn">Выйти</button>
+            </form>
+        </div>
+
+        <div class="nav-actions" th:if="${currentUser == null}">
+            <a class="btn btn-ghost" th:href="@{/login}">Войти</a>
+        </div>
+    </div>
+</header>
+
+<footer th:fragment="footer" class="footer">
+    <div class="container">Sweet Shop · демо-магазин на Spring Boot · H2 · Thymeleaf</div>
+</footer>
+
+</body>
+</html>
