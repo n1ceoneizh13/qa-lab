@@ -1,13 +1,13 @@
 spring:
   datasource:
-    url: jdbc:h2:mem:sweet-shop-test;DB_CLOSE_DELAY=-1
+    url: jdbc:h2:mem:sweet-shop-test;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000
     driver-class-name: org.h2.Driver
     username: sa
     password: ""
 
   jpa:
     hibernate:
-      ddl-auto: create-drop
+      ddl-auto: validate
 
   h2:
     console:
@@ -16,11 +16,10 @@ spring:
   thymeleaf:
     cache: false
 
-  web:
-    locale: ru_RU
-    locale-resolver: fixed
+shop:
+  demo-data: true
 
 logging:
   level:
-    dev.sweetshop: WARN
-    org.hibernate.SQL: WARN
+    root: WARN
+    dev.sweetshop: INFO

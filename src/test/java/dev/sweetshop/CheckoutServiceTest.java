@@ -8,6 +8,8 @@ import dev.sweetshop.cart.CartService;
 import dev.sweetshop.order.CheckoutService;
 import dev.sweetshop.order.CustomerOrder;
 import dev.sweetshop.order.OrderRepository;
+import dev.sweetshop.order.OrderService;
+import dev.sweetshop.order.OrderStatus;
 import dev.sweetshop.product.Product;
 import dev.sweetshop.product.ProductRepository;
 import dev.sweetshop.user.UserAccount;
@@ -30,6 +32,9 @@ class CheckoutServiceTest {
 
     @Autowired
     private CheckoutService checkoutService;
+
+    @Autowired
+    private OrderService orderService;
 
     @Autowired
     private CartService cartService;
@@ -58,13 +63,14 @@ class CheckoutServiceTest {
         cartService.add(demo, snickers.getId(), 2);
         BigDecimal balanceBefore = mir.getBalance();
 
-        CustomerOrder order = checkoutService.checkout(demo, mir.getId());
+        CustomerOrder order = checkoutService.checkout(demo, mir.getId(), null);
 
         assertThat(order.getTotal()).isEqualByComparingTo("179.80");
-        assertThat(order.getStatus().name()).isEqualTo("PAID");
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
         assertThat(order.getCardLastFour()).isEqualTo("4417");
         assertThat(order.getItems()).hasSize(1);
         assertThat(order.getItems().get(0).getQuantity()).isEqualTo(2);
+        assertThat(order.getItems().get(0).getProductId()).isEqualTo(snickers.getId());
 
         assertThat(mir.getBalance()).isEqualByComparingTo(balanceBefore.subtract(new BigDecimal("179.80")));
         assertThat(product("Snickers").getStock()).isEqualTo(8);
@@ -81,7 +87,7 @@ class CheckoutServiceTest {
         cartService.add(demo, snickers.getId(), 3);
         BigDecimal balanceBefore = visa.getBalance();
 
-        assertThatThrownBy(() -> checkoutService.checkout(demo, visa.getId()))
+        assertThatThrownBy(() -> checkoutService.checkout(demo, visa.getId(), null))
                 .isInstanceOf(ShopException.class)
                 .hasMessageContaining("Недостаточно средств");
 
@@ -99,10 +105,10 @@ class CheckoutServiceTest {
         cartService.add(demo, snickers.getId(), 5);
 
         Product managed = products.findById(snickers.getId()).orElseThrow();
-        managed.setStock(2);
+        managed.update(managed.getPrice(), 2);
         products.saveAndFlush(managed);
 
-        assertThatThrownBy(() -> checkoutService.checkout(demo, mastercard.getId()))
+        assertThatThrownBy(() -> checkoutService.checkout(demo, mastercard.getId(), null))
                 .isInstanceOf(ShopException.class)
                 .hasMessageContaining("закончился");
 
@@ -119,11 +125,61 @@ class CheckoutServiceTest {
 
         cartService.add(demo, snickers.getId(), 1);
 
-        assertThatThrownBy(() -> checkoutService.checkout(demo, adminCard.getId()))
+        assertThatThrownBy(() -> checkoutService.checkout(demo, adminCard.getId(), null))
                 .isInstanceOf(ShopException.class)
                 .hasMessageContaining("Карта не найдена");
 
         assertThat(cart.findByUserOrderByIdAsc(demo)).hasSize(1);
+    }
+
+    @Test
+    void rejectsEmptyCart() {
+        UserAccount demo = userService.require("demo");
+        Card mir = card(demo, CardBrand.MIR);
+
+        assertThatThrownBy(() -> checkoutService.checkout(demo, mir.getId(), null))
+                .isInstanceOf(ShopException.class)
+                .hasMessageContaining("Корзина пуста");
+    }
+
+    @Test
+    void idempotencyKeyReturnsSameOrderAndChargesOnce() {
+        UserAccount demo = userService.require("demo");
+        Product snickers = product("Snickers");
+        Card mir = card(demo, CardBrand.MIR);
+
+        cartService.add(demo, snickers.getId(), 1);
+
+        CustomerOrder first = checkoutService.checkout(demo, mir.getId(), "test-key-1");
+        BigDecimal balanceAfterFirst = mir.getBalance();
+
+        CustomerOrder replay = checkoutService.checkout(demo, mir.getId(), "test-key-1");
+
+        assertThat(replay.getId()).isEqualTo(first.getId());
+        assertThat(mir.getBalance()).isEqualByComparingTo(balanceAfterFirst);
+        assertThat(orders.findAllWithItems(demo)).hasSize(1);
+    }
+
+    @Test
+    void cancelRestoresBalanceAndStock() {
+        UserAccount demo = userService.require("demo");
+        Product snickers = product("Snickers");
+        Card mir = card(demo, CardBrand.MIR);
+        BigDecimal balanceBefore = mir.getBalance();
+
+        cartService.add(demo, snickers.getId(), 2);
+        CustomerOrder order = checkoutService.checkout(demo, mir.getId(), null);
+
+        CustomerOrder cancelled = orderService.cancel(demo, order.getId());
+
+        assertThat(cancelled.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(cancelled.isCancellable()).isFalse();
+        assertThat(mir.getBalance()).isEqualByComparingTo(balanceBefore);
+        assertThat(product("Snickers").getStock()).isEqualTo(10);
+
+        assertThatThrownBy(() -> orderService.cancel(demo, order.getId()))
+                .isInstanceOf(ShopException.class)
+                .hasMessageContaining("уже отменён");
     }
 
     private Product product(String name) {
