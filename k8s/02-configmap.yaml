@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sweet-shop-config
+  namespace: sweetshop
+data:
+  SPRING_PROFILES_ACTIVE: prod
+  DB_URL: jdbc:postgresql://postgres:5432/sweetshop
+  SERVER_FORWARD_HEADERS_STRATEGY: framework
+  # Демо-данные для учебного стенда. В проде — false.
+  SHOP_DEMO_DATA: "true"
+  JAVA_OPTS: "-XX:MaxRAMPercentage=75 -XX:+UseContainerSupport"

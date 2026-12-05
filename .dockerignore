@@ -1,0 +1,30 @@
+# Build output
+build/
+.gradle/
+out/
+bin/
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# Local data and env
+data/
+.env
+*.local
+*.log
+
+# VCS and docs that are not needed inside the image
+.git/
+.github/
+docs/
+k8s/
+postman/
+*.md
+
+# OS
+.DS_Store
+Thumbs.db

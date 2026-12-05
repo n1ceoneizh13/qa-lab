@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build and test
@@ -37,3 +41,38 @@ jobs:
           name: test-report
           path: build/reports/tests/test
           retention-days: 7
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report
+          path: |
+            build/reports/jacoco/test/html
+            build/reports/jacoco/test/jacocoTestReport.xml
+          retention-days: 14
+
+      - name: Coverage summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          report = Path("build/reports/jacoco/test/jacocoTestReport.xml")
+          if not report.exists():
+              print("JaCoCo report not found")
+              raise SystemExit(0)
+
+          root = ET.parse(report).getroot()
+          counters = {c.get("type"): c for c in root.findall("counter")}
+          for kind in ("INSTRUCTION", "BRANCH", "LINE"):
+              c = counters.get(kind)
+              if c is None:
+                  continue
+              covered = int(c.get("covered"))
+              missed = int(c.get("missed"))
+              total = covered + missed
+              pct = (covered / total * 100) if total else 0
+              print(f"{kind.capitalize():12} {covered}/{total} ({pct:.1f}%)")
+          PY

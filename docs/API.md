@@ -2,15 +2,27 @@
 
 Базовый адрес: `http://localhost:8080`.
 
-- Публичные эндпоинты: товары и health.
-- Остальные — требуют авторизации. Для API удобнее всего **HTTP Basic**:
-  `-u demo:demo123`.
-- Формат ошибок — `ProblemDetail` (RFC 7807).
+- Публично: `GET /api/products/**`, `/actuator/health`, OpenAPI.
+- Остальное — **HTTP Basic**: `-u demo:demo123`.
+- API **stateless**: сессионная cookie веб-формы его не аутентифицирует.
+- Ошибки — `ProblemDetail` (RFC 7807) с `Content-Type: application/problem+json`.
+- Неавторизованный запрос: `401` + `WWW-Authenticate: Basic realm="Sweet Shop API"`.
+- Необязательный заголовок `X-Request-Id` принимается и возвращается в ответе.
+
+```json
+{
+  "type": "about:blank",
+  "title": "Unauthorized",
+  "status": 401,
+  "detail": "Требуется авторизация",
+  "instance": "/api/cart"
+}
+```
 
 ## Товары
 
 ```bash
-curl.exe -u demo:demo123 http://localhost:8080/api/products
+curl.exe http://localhost:8080/api/products
 ```
 
 ```json
@@ -28,10 +40,10 @@ curl.exe -u demo:demo123 http://localhost:8080/api/products
 ```
 
 ```bash
-curl.exe -u demo:demo123 http://localhost:8080/api/products/1
+curl.exe http://localhost:8080/api/products/1
 ```
 
-Ошибка для несуществующего товара:
+Несуществующий товар:
 
 ```json
 {
@@ -44,8 +56,6 @@ curl.exe -u demo:demo123 http://localhost:8080/api/products/1
 ```
 
 ## Корзина
-
-Получить корзину:
 
 ```bash
 curl.exe -u demo:demo123 http://localhost:8080/api/cart
@@ -69,7 +79,7 @@ curl.exe -u demo:demo123 http://localhost:8080/api/cart
 }
 ```
 
-Добавить товар (`201 Created`):
+Добавить (`201 Created`):
 
 ```bash
 curl.exe -u demo:demo123 -H "Content-Type: application/json" ^
@@ -85,11 +95,14 @@ curl.exe -u demo:demo123 -X PUT -H "Content-Type: application/json" ^
   http://localhost:8080/api/cart/items/1
 ```
 
-Удалить позицию (`204 No Content`):
+Удалить (`204 No Content`):
 
 ```bash
 curl.exe -u demo:demo123 -X DELETE http://localhost:8080/api/cart/items/1
 ```
+
+Корзина одного пользователя сериализуется блокировкой строки пользователя, поэтому
+параллельные изменения не теряют позиции.
 
 ## Карты
 
@@ -104,10 +117,18 @@ curl.exe -u demo:demo123 http://localhost:8080/api/cards
 ]
 ```
 
+Карта должна принадлежать текущему пользователю — иначе `404 «Карта не найдена»`.
+
 ## Оформление заказа
 
+Ключ идемпотентности можно передать заголовком `Idempotency-Key` или полем
+`idempotencyKey` в теле (заголовок приоритетнее). Повтор с тем же ключом вернёт
+тот же заказ и не спишет деньги ещё раз.
+
 ```bash
-curl.exe -u demo:demo123 -H "Content-Type: application/json" ^
+curl.exe -u demo:demo123 ^
+  -H "Content-Type: application/json" ^
+  -H "Idempotency-Key: 0d1f4a9e-2b7c-4f3a-9d10-6a5e8c2b1f77" ^
   -d "{\"cardId\":1}" ^
   http://localhost:8080/api/checkout
 ```
@@ -123,8 +144,15 @@ curl.exe -u demo:demo123 -H "Content-Type: application/json" ^
   "status": "PAID",
   "cardBrand": "MIR",
   "cardLastFour": "4417",
+  "idempotencyKey": "0d1f4a9e-2b7c-4f3a-9d10-6a5e8c2b1f77",
   "items": [
-    { "productName": "Snickers", "unitPrice": 89.90, "quantity": 2, "lineTotal": 179.80 }
+    {
+      "productId": 1,
+      "productName": "Snickers",
+      "unitPrice": 89.90,
+      "quantity": 2,
+      "lineTotal": 179.80
+    }
   ]
 }
 ```
@@ -138,6 +166,23 @@ curl.exe -u demo:demo123 -H "Content-Type: application/json" ^
 | Товар закончился | `409` | «Товар «Snickers» закончился: осталось 2 шт.» |
 | Чужая или несуществующая карта | `404` | «Карта не найдена» |
 | Невалидное тело | `400` | `errors`: поля и сообщения |
+| Битый JSON | `400` | «Некорректный JSON в теле запроса» |
+| Ключ длиннее 64 символов | `400` | «Idempotency-Key не должен быть длиннее 64 символов» |
+
+Пример ошибки валидации:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "Запрос не прошёл валидацию",
+  "instance": "/api/cart/items",
+  "errors": {
+    "quantity": "должно быть не меньше 1"
+  }
+}
+```
 
 ## Заказы
 
@@ -146,15 +191,34 @@ curl.exe -u demo:demo123 http://localhost:8080/api/orders
 curl.exe -u demo:demo123 http://localhost:8080/api/orders/1
 ```
 
-## Аутентификация без Basic
+Отмена оплаченного заказа возвращает деньги на карту и остатки на склад:
 
-Можно сначала войти формой и переиспользовать cookie:
+```bash
+curl.exe -u demo:demo123 -X POST http://localhost:8080/api/orders/1/cancel
+```
+
+```json
+{ "id": 1, "status": "CANCELLED", "total": 179.80, "...": "..." }
+```
+
+Повторная отмена — `409 «Заказ уже отменён»`. Чужой заказ — `404`.
+
+## Пример на PowerShell
 
 ```powershell
-$s = New-Object Microsoft.PowerShell.Commands.WebRequestSession
-$login = Invoke-WebRequest http://localhost:8080/login -WebSession $s
-$csrf = [regex]::Match($login.Content, 'name="_csrf"[^>]*value="([^"]+)"').Groups[1].Value
-Invoke-WebRequest http://localhost:8080/login -Method Post -WebSession $s `
-  -Body @{username='demo';password='demo123';_csrf=$csrf}
-Invoke-RestMethod http://localhost:8080/api/cart -WebSession $s
+$pair = "demo:demo123"
+$auth = "Basic " + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($pair))
+
+Invoke-RestMethod http://localhost:8080/api/cart -Headers @{ Authorization = $auth }
+
+Invoke-RestMethod http://localhost:8080/api/cart/items -Method Post `
+  -Headers @{ Authorization = $auth } -ContentType "application/json" `
+  -Body '{"productId":1,"quantity":2}'
+
+Invoke-RestMethod http://localhost:8080/api/checkout -Method Post `
+  -Headers @{ Authorization = $auth; "Idempotency-Key" = "manual-1" } `
+  -ContentType "application/json" -Body '{"cardId":1}'
 ```
+
+Готовая коллекция со всеми запросами и проверками:
+[`postman/sweet-shop.postman_collection.json`](../postman/sweet-shop.postman_collection.json).
