@@ -1,5 +1,5 @@
 # ---------- build ----------
-FROM gradle:8.14.3-jdk21 AS build
+FROM gradle:9.9.3-jdk21 AS build
 WORKDIR /home/gradle/project
 
 # Сначала только файлы сборки: слой с зависимостями кешируется между сборками.
