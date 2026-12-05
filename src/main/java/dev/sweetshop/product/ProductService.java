@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Service
@@ -26,5 +27,13 @@ public class ProductService {
     public Product require(Long id) {
         return products.findById(id)
                 .orElseThrow(() -> new ShopException(HttpStatus.NOT_FOUND, "Товар не найден"));
+    }
+
+    @Transactional
+    public Product update(Long id, BigDecimal price, int stock) {
+        Product product = products.findForUpdate(id)
+                .orElseThrow(() -> new ShopException(HttpStatus.NOT_FOUND, "Товар не найден"));
+        product.update(price, stock);
+        return product;
     }
 }

@@ -14,7 +14,13 @@ public interface CardRepository extends JpaRepository<Card, Long> {
 
     List<Card> findByUserOrderByIdAsc(UserAccount user);
 
+    List<Card> findAllByOrderByIdAsc();
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Card c where c.id = :id and c.user = :user")
     Optional<Card> findOwnedForUpdate(@Param("id") Long id, @Param("user") UserAccount user);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Card c where c.id = :id")
+    Optional<Card> findByIdForUpdate(@Param("id") Long id);
 }

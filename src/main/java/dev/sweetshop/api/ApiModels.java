@@ -84,6 +84,7 @@ public final class ApiModels {
     }
 
     public record OrderItemDto(
+            Long productId,
             String productName,
             BigDecimal unitPrice,
             int quantity,
@@ -91,6 +92,7 @@ public final class ApiModels {
     ) {
         public static OrderItemDto from(OrderItem item) {
             return new OrderItemDto(
+                    item.getProductId(),
                     item.getProductName(),
                     item.getUnitPrice(),
                     item.getQuantity(),
@@ -107,6 +109,7 @@ public final class ApiModels {
             String status,
             String cardBrand,
             String cardLastFour,
+            String idempotencyKey,
             List<OrderItemDto> items
     ) {
         public static OrderDto from(CustomerOrder order) {
@@ -118,6 +121,7 @@ public final class ApiModels {
                     order.getStatus().name(),
                     order.getCardBrand(),
                     order.getCardLastFour(),
+                    order.getIdempotencyKey(),
                     order.getItems().stream().map(OrderItemDto::from).toList()
             );
         }
@@ -129,6 +133,6 @@ public final class ApiModels {
     public record UpdateItemRequest(@Min(0) int quantity) {
     }
 
-    public record CheckoutRequest(@NotNull Long cardId) {
+    public record CheckoutRequest(@NotNull Long cardId, String idempotencyKey) {
     }
 }

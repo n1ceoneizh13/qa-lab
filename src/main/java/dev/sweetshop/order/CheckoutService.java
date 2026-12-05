@@ -15,10 +15,14 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class CheckoutService {
+
+    private static final int MAX_IDEMPOTENCY_KEY_LENGTH = 64;
 
     private final CartRepository cart;
     private final ProductRepository products;
@@ -36,29 +40,36 @@ public class CheckoutService {
     }
 
     /**
-     * Оплата корзины выбранной картой: проверяет остатки и баланс, списывает деньги,
-     * уменьшает склад, сохраняет заказ и очищает корзину. Всё в одной транзакции.
+     * Оплата корзины выбранной картой. Порядок блокировок:
+     * корзина → карта → товары. Строки корзины блокируются первыми,
+     * поэтому два параллельных checkout не могут списать деньги дважды.
+     * Idempotency-Key позволяет безопасно повторить запрос.
      */
     @Transactional
-    public CustomerOrder checkout(UserAccount user, Long cardId) {
-        List<CartItem> items = cart.findByUserOrderByIdAsc(user);
+    public CustomerOrder checkout(UserAccount user, Long cardId, String rawIdempotencyKey) {
+        String idempotencyKey = normalizeKey(rawIdempotencyKey);
+
+        List<CartItem> items = cart.findForUpdateByUser(user);
         if (items.isEmpty()) {
+            if (idempotencyKey != null) {
+                return orders.findByUserAndIdempotencyKey(user, idempotencyKey)
+                        .orElseThrow(() -> new ShopException(HttpStatus.BAD_REQUEST, "Корзина пуста"));
+            }
             throw new ShopException(HttpStatus.BAD_REQUEST, "Корзина пуста");
         }
 
-        BigDecimal total = items.stream()
-                .map(item -> item.getProduct().getPrice().multiply(BigDecimal.valueOf(item.getQuantity())))
-                .reduce(BigDecimal.ZERO, BigDecimal::add)
-                .setScale(2, RoundingMode.HALF_UP);
+        if (idempotencyKey != null) {
+            Optional<CustomerOrder> existing = orders.findByUserAndIdempotencyKey(user, idempotencyKey);
+            if (existing.isPresent()) {
+                return existing.get();
+            }
+        }
 
         Card card = cards.findOwnedForUpdate(cardId, user)
                 .orElseThrow(() -> new ShopException(HttpStatus.NOT_FOUND, "Карта не найдена"));
 
-        if (card.getBalance().compareTo(total) < 0) {
-            throw new ShopException(HttpStatus.CONFLICT,
-                    "Недостаточно средств: на карте " + money(card.getBalance()) + " ₽, нужно " + money(total) + " ₽");
-        }
-
+        List<Product> lockedProducts = new ArrayList<>(items.size());
+        BigDecimal total = BigDecimal.ZERO;
         for (CartItem item : items) {
             Product product = products.findForUpdate(item.getProduct().getId())
                     .orElseThrow(() -> new ShopException(HttpStatus.NOT_FOUND, "Товар не найден"));
@@ -66,29 +77,34 @@ public class CheckoutService {
                 throw new ShopException(HttpStatus.CONFLICT,
                         "Товар «" + product.getName() + "» закончился: осталось " + product.getStock() + " шт.");
             }
+            total = total.add(product.getPrice().multiply(BigDecimal.valueOf(item.getQuantity())));
+            lockedProducts.add(product);
+        }
+        total = total.setScale(2, RoundingMode.HALF_UP);
+
+        card.withdraw(total);
+
+        CustomerOrder order = new CustomerOrder(user, card, LocalDateTime.now(), total, idempotencyKey);
+        for (int index = 0; index < items.size(); index++) {
+            CartItem item = items.get(index);
+            Product product = lockedProducts.get(index);
+            product.decreaseStock(item.getQuantity());
+            order.addItem(product.getId(), product.getName(), product.getPrice(), item.getQuantity());
         }
 
-        CustomerOrder order = new CustomerOrder(
-                user,
-                LocalDateTime.now(),
-                total,
-                card.getBrand().name(),
-                card.getLast4()
-        );
-
-        for (CartItem item : items) {
-            Product product = item.getProduct();
-            product.setStock(product.getStock() - item.getQuantity());
-            order.addItem(product.getName(), product.getPrice(), item.getQuantity());
-        }
-
-        card.setBalance(card.getBalance().subtract(total));
         cart.deleteAll(items);
-
         return orders.save(order);
     }
 
-    private String money(BigDecimal value) {
-        return value.setScale(2, RoundingMode.HALF_UP).toPlainString();
+    private String normalizeKey(String rawIdempotencyKey) {
+        if (rawIdempotencyKey == null || rawIdempotencyKey.isBlank()) {
+            return null;
+        }
+        String key = rawIdempotencyKey.trim();
+        if (key.length() > MAX_IDEMPOTENCY_KEY_LENGTH) {
+            throw new ShopException(HttpStatus.BAD_REQUEST,
+                    "Idempotency-Key не должен быть длиннее " + MAX_IDEMPOTENCY_KEY_LENGTH + " символов");
+        }
+        return key;
     }
 }

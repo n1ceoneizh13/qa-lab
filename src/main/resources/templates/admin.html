@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('Админка')}"></head>
+<body>
+
+<header th:replace="~{fragments/header :: nav}"></header>
+
+<main class="container page">
+    <div class="page-head">
+        <h1>Админка</h1>
+        <a class="link-btn" th:href="@{/products}">← На витрину</a>
+    </div>
+
+    <div class="flash flash-success" th:if="${success}" th:text="${success}"></div>
+    <div class="flash flash-error" th:if="${error}" th:text="${error}"></div>
+
+    <section class="panel admin-section">
+        <h2>Товары</h2>
+        <p class="muted">Цена и остаток применяются сразу. Остаток не может быть отрицательным.</p>
+        <table class="items-table">
+            <thead>
+            <tr>
+                <th>ID</th>
+                <th>Название</th>
+                <th class="right">Цена</th>
+                <th class="right">Остаток</th>
+                <th>Изменить</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="product : ${products}">
+                <td th:text="${product.id}">1</td>
+                <td>
+                    <span th:text="${product.emoji}">🍫</span>
+                    <strong th:text="${product.name}">Snickers</strong>
+                </td>
+                <td class="right" th:text="${#numbers.formatDecimal(product.price, 1, 2)} + ' ₽'">89,90 ₽</td>
+                <td class="right" th:text="${product.stock}">10</td>
+                <td>
+                    <form class="admin-form" th:action="@{/admin/products/{id}(id=${product.id})}" method="post">
+                        <input class="admin-input" type="number" name="price" step="0.01" min="0.01"
+                               th:value="${product.price}" required aria-label="Цена">
+                        <input class="admin-input" type="number" name="stock" min="0"
+                               th:value="${product.stock}" required aria-label="Остаток">
+                        <button class="btn btn-ghost" type="submit">Сохранить</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="panel admin-section">
+        <h2>Карты</h2>
+        <table class="items-table">
+            <thead>
+            <tr>
+                <th>ID</th>
+                <th>Карта</th>
+                <th>Владелец</th>
+                <th class="right">Баланс</th>
+                <th>Пополнить</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="card : ${cards}">
+                <td th:text="${card.id}">1</td>
+                <td th:text="${card.brand + ' ' + card.maskedNumber}">MIR •••• 4417</td>
+                <td th:text="${card.holder}">DEMO BUYER</td>
+                <td class="right" th:text="${#numbers.formatDecimal(card.balance, 1, 2)} + ' ₽'">1500,00 ₽</td>
+                <td>
+                    <form class="admin-form" th:action="@{/admin/cards/{id}/top-up(id=${card.id})}" method="post">
+                        <input class="admin-input" type="number" name="amount" step="0.01" min="0.01"
+                               placeholder="Сумма" required aria-label="Сумма пополнения">
+                        <button class="btn btn-ghost" type="submit">Пополнить</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="panel admin-section">
+        <h2>Пользователи</h2>
+        <table class="items-table">
+            <thead>
+            <tr>
+                <th>ID</th>
+                <th>Логин</th>
+                <th>Имя</th>
+                <th>Роль</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="user : ${users}">
+                <td th:text="${user.id}">1</td>
+                <td th:text="${user.username}">demo</td>
+                <td th:text="${user.displayName}">Демо Покупатель</td>
+                <td><span class="pill" th:text="${user.role}">USER</span></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="panel admin-section">
+        <h2>Заказы</h2>
+        <div class="empty-state" th:if="${orders.isEmpty()}">
+            <p class="muted">Заказов пока нет.</p>
+        </div>
+        <table class="items-table" th:unless="${orders.isEmpty()}">
+            <thead>
+            <tr>
+                <th>Номер</th>
+                <th>Дата</th>
+                <th>Статус</th>
+                <th>Карта</th>
+                <th class="right">Сумма</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="order : ${orders}">
+                <td th:text="${'#' + order.number}">#1001</td>
+                <td th:text="${order.createdAtLabel}">01.01.2026 12:00</td>
+                <td><span class="pill" th:text="${order.status}">PAID</span></td>
+                <td th:text="${order.cardBrand + ' •••• ' + order.cardLastFour}">MIR •••• 4417</td>
+                <td class="right" th:text="${#numbers.formatDecimal(order.total, 1, 2)} + ' ₽'">0 ₽</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/header :: footer}"></footer>
+
+</body>
+</html>

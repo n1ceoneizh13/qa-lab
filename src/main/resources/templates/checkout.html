@@ -19,6 +19,7 @@
             <p class="muted">Выберите карту. Баланс и остатки проверяются на сервере.</p>
 
             <form th:action="@{/checkout/pay}" method="post" id="pay-form">
+                <input type="hidden" name="checkoutKey" th:value="${checkoutKey}">
                 <label class="card-option" th:each="card : ${cards}"
                        th:attr="data-balance=${card.balance}">
                     <input type="radio" name="cardId" th:value="${card.id}" required>

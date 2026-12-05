@@ -1,11 +1,13 @@
 package dev.sweetshop.user;
 
 import dev.sweetshop.ShopException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -28,6 +30,17 @@ public class UserService {
     public UserAccount require(String username) {
         return users.findByUsername(username)
                 .orElseThrow(() -> new ShopException(HttpStatus.UNAUTHORIZED, "Пользователь не найден"));
+    }
+
+    /** Ссылка на сущность без SELECT: нужен только id для FK и запросов. */
+    @Transactional(readOnly = true)
+    public UserAccount reference(Long id) {
+        return users.getReferenceById(id);
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserAccount> findAll() {
+        return users.findAllByOrderByIdAsc();
     }
 
     @Transactional
@@ -54,6 +67,12 @@ public class UserService {
                 displayName,
                 Role.USER
         );
-        return users.save(account);
+
+        try {
+            return users.saveAndFlush(account);
+        } catch (DataIntegrityViolationException exception) {
+            // Параллельная регистрация того же логина: уникальный индекс сработал раньше проверки.
+            throw new ShopException(HttpStatus.CONFLICT, "Такой логин уже занят");
+        }
     }
 }

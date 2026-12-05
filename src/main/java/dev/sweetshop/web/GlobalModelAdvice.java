@@ -1,14 +1,14 @@
 package dev.sweetshop.web;
 
 import dev.sweetshop.cart.CartService;
-import dev.sweetshop.user.UserAccount;
+import dev.sweetshop.user.ShopUserDetails;
 import dev.sweetshop.user.UserService;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
-import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
-/** Общие атрибуты для всех страниц: имя пользователя и счётчик корзины. */
+/** Общие атрибуты для всех страниц: имя пользователя, роль и счётчик корзины. */
 @ControllerAdvice(basePackages = "dev.sweetshop.web")
 public class GlobalModelAdvice {
 
@@ -20,26 +20,15 @@ public class GlobalModelAdvice {
         this.cartService = cartService;
     }
 
-    @ModelAttribute("cartCount")
-    public int cartCount(Authentication authentication) {
-        return currentUser(authentication)
-                .map(cartService::count)
-                .orElse(0);
-    }
-
-    @ModelAttribute("currentUser")
-    public String currentUserDisplayName(Authentication authentication) {
-        return currentUser(authentication)
-                .map(UserAccount::getDisplayName)
-                .orElse(null);
-    }
-
-    private java.util.Optional<UserAccount> currentUser(Authentication authentication) {
-        if (authentication == null
-                || !authentication.isAuthenticated()
-                || authentication instanceof AnonymousAuthenticationToken) {
-            return java.util.Optional.empty();
+    @ModelAttribute
+    public void commonAttributes(@AuthenticationPrincipal ShopUserDetails principal, Model model) {
+        if (principal == null) {
+            model.addAttribute("cartCount", 0);
+            model.addAttribute("isAdmin", false);
+            return;
         }
-        return userService.findByUsername(authentication.getName());
+        model.addAttribute("currentUser", principal.displayName());
+        model.addAttribute("isAdmin", principal.isAdmin());
+        model.addAttribute("cartCount", cartService.count(userService.reference(principal.id())));
     }
 }

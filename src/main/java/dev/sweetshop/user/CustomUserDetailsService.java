@@ -1,6 +1,5 @@
 package dev.sweetshop.user;
 
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -10,9 +9,11 @@ import org.springframework.stereotype.Service;
 public class CustomUserDetailsService implements UserDetailsService {
 
     private final UserRepository users;
+    private final LoginAttemptService loginAttempts;
 
-    public CustomUserDetailsService(UserRepository users) {
+    public CustomUserDetailsService(UserRepository users, LoginAttemptService loginAttempts) {
         this.users = users;
+        this.loginAttempts = loginAttempts;
     }
 
     @Override
@@ -20,9 +21,13 @@ public class CustomUserDetailsService implements UserDetailsService {
         UserAccount account = users.findByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException("Пользователь не найден: " + username));
 
-        return User.withUsername(account.getUsername())
-                .password(account.getPasswordHash())
-                .roles(account.getRole().name())
-                .build();
+        return new ShopUserDetails(
+                account.getId(),
+                account.getUsername(),
+                account.getPasswordHash(),
+                account.getDisplayName(),
+                account.getRole(),
+                !loginAttempts.isBlocked(account.getUsername())
+        );
     }
 }

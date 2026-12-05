@@ -9,14 +9,16 @@ import dev.sweetshop.user.Role;
 import dev.sweetshop.user.UserAccount;
 import dev.sweetshop.user.UserRepository;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 
-/** Наполняет пустую базу демо-товарами, пользователями и картами. */
+/** Наполняет пустую базу демо-товарами, пользователями и картами (только dev/test). */
 @Component
+@ConditionalOnProperty(name = "shop.demo-data", havingValue = "true")
 public class DataInitializer implements CommandLineRunner {
 
     private final ProductRepository products;

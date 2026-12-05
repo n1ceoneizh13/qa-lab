@@ -4,14 +4,15 @@ import dev.sweetshop.api.ApiModels.AddItemRequest;
 import dev.sweetshop.api.ApiModels.CartDto;
 import dev.sweetshop.api.ApiModels.CartLineDto;
 import dev.sweetshop.api.ApiModels.UpdateItemRequest;
-import dev.sweetshop.cart.CartLine;
 import dev.sweetshop.cart.CartService;
+import dev.sweetshop.cart.CartSummary;
+import dev.sweetshop.user.ShopUserDetails;
 import dev.sweetshop.user.UserAccount;
 import dev.sweetshop.user.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,8 +21,6 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/cart")
@@ -36,14 +35,14 @@ public class CartApiController {
     }
 
     @GetMapping
-    public CartDto get(Authentication authentication) {
-        return cart(me(authentication));
+    public CartDto get(@AuthenticationPrincipal ShopUserDetails principal) {
+        return cart(me(principal));
     }
 
     @PostMapping("/items")
     public ResponseEntity<CartDto> add(@Valid @RequestBody AddItemRequest request,
-                                       Authentication authentication) {
-        UserAccount user = me(authentication);
+                                       @AuthenticationPrincipal ShopUserDetails principal) {
+        UserAccount user = me(principal);
         cartService.add(user, request.productId(), request.quantity());
         return ResponseEntity.status(HttpStatus.CREATED).body(cart(user));
     }
@@ -51,28 +50,29 @@ public class CartApiController {
     @PutMapping("/items/{id}")
     public CartDto update(@PathVariable Long id,
                           @Valid @RequestBody UpdateItemRequest request,
-                          Authentication authentication) {
-        UserAccount user = me(authentication);
+                          @AuthenticationPrincipal ShopUserDetails principal) {
+        UserAccount user = me(principal);
         cartService.update(user, id, request.quantity());
         return cart(user);
     }
 
     @DeleteMapping("/items/{id}")
-    public ResponseEntity<Void> remove(@PathVariable Long id, Authentication authentication) {
-        cartService.remove(me(authentication), id);
+    public ResponseEntity<Void> remove(@PathVariable Long id,
+                                       @AuthenticationPrincipal ShopUserDetails principal) {
+        cartService.remove(me(principal), id);
         return ResponseEntity.noContent().build();
     }
 
     private CartDto cart(UserAccount user) {
-        List<CartLine> lines = cartService.lines(user);
+        CartSummary summary = cartService.summary(user);
         return new CartDto(
-                lines.stream().map(CartLineDto::from).toList(),
-                cartService.total(user),
-                cartService.count(user)
+                summary.lines().stream().map(CartLineDto::from).toList(),
+                summary.total(),
+                summary.count()
         );
     }
 
-    private UserAccount me(Authentication authentication) {
-        return userService.require(authentication.getName());
+    private UserAccount me(ShopUserDetails principal) {
+        return userService.reference(principal.id());
     }
 }

@@ -6,7 +6,10 @@
 <header th:replace="~{fragments/header :: nav}"></header>
 
 <main class="container page">
-    <div class="success-hero" th:if="${param.paid != null}">
+    <div class="flash flash-success" th:if="${success}" th:text="${success}"></div>
+    <div class="flash flash-error" th:if="${error}" th:text="${error}"></div>
+
+    <div class="success-hero" th:if="${justPaid}">
         <div class="success-emoji">🎉</div>
         <h1>Оплата прошла</h1>
         <p class="muted">
@@ -15,7 +18,7 @@
         </p>
     </div>
 
-    <div class="page-head" th:if="${param.paid == null}">
+    <div class="page-head" th:unless="${justPaid}">
         <h1 th:text="${'Заказ #' + order.number}">Заказ #1001</h1>
         <a class="link-btn" th:href="@{/orders}">← Все заказы</a>
     </div>
@@ -62,6 +65,12 @@
     </div>
 
     <a class="btn btn-primary" th:href="@{/products}">Вернуться на витрину</a>
+
+    <form class="cancel-form" th:if="${order.cancellable}"
+          th:action="@{/orders/{id}/cancel(id=${order.id})}" method="post"
+          onsubmit="return confirm('Отменить заказ и вернуть деньги на карту?')">
+        <button class="btn btn-ghost" type="submit">Отменить заказ</button>
+    </form>
 </main>
 
 <footer th:replace="~{fragments/header :: footer}"></footer>

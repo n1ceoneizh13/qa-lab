@@ -19,6 +19,7 @@
         <nav class="nav-links">
             <a th:href="@{/products}">Витрина</a>
             <a th:href="@{/orders}" th:if="${currentUser != null}">Заказы</a>
+            <a th:href="@{/admin}" th:if="${isAdmin}">Админка</a>
         </nav>
 
         <div class="nav-actions" th:if="${currentUser != null}">

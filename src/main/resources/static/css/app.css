@@ -734,6 +734,37 @@ p {
     margin-bottom: .4rem;
 }
 
+.cancel-form {
+    margin-top: 1rem;
+}
+
+/* ---------- admin ---------- */
+
+.admin-section {
+    margin-bottom: 1.3rem;
+}
+
+.admin-form {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    flex-wrap: wrap;
+}
+
+.admin-input {
+    width: 6.5rem;
+    padding: .4rem .5rem;
+    border: 1px solid #e6d3c7;
+    border-radius: 10px;
+    font: inherit;
+    background: #fffdfb;
+}
+
+.admin-form .btn {
+    padding: .45rem .8rem;
+    font-size: .85rem;
+}
+
 /* ---------- empty state ---------- */
 
 .empty-state {

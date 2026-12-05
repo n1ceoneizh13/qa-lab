@@ -1,9 +1,8 @@
 package dev.sweetshop.web;
 
 import dev.sweetshop.ShopException;
-import dev.sweetshop.card.CardService;
+import dev.sweetshop.user.RegistrationService;
 import dev.sweetshop.user.UserAccount;
-import dev.sweetshop.user.UserService;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -15,12 +14,10 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Controller
 public class AuthController {
 
-    private final UserService userService;
-    private final CardService cardService;
+    private final RegistrationService registrationService;
 
-    public AuthController(UserService userService, CardService cardService) {
-        this.userService = userService;
-        this.cardService = cardService;
+    public AuthController(RegistrationService registrationService) {
+        this.registrationService = registrationService;
     }
 
     @GetMapping("/login")
@@ -44,10 +41,9 @@ public class AuthController {
                            @RequestParam(required = false) String displayName,
                            RedirectAttributes redirectAttributes) {
         try {
-            UserAccount account = userService.register(username, password, displayName);
-            cardService.openDemoCard(account);
+            UserAccount account = registrationService.register(username, password, displayName);
             redirectAttributes.addFlashAttribute("success",
-                    "Аккаунт создан, демо-карта на 1000 ₽ уже в профиле — войдите с новым логином");
+                    "Аккаунт " + account.getUsername() + " создан, демо-карта на 1000 ₽ уже в профиле");
             return "redirect:/login";
         } catch (ShopException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());

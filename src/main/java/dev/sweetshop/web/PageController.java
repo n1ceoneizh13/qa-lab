@@ -2,15 +2,16 @@ package dev.sweetshop.web;
 
 import dev.sweetshop.ShopException;
 import dev.sweetshop.card.CardService;
-import dev.sweetshop.cart.CartLine;
 import dev.sweetshop.cart.CartService;
+import dev.sweetshop.cart.CartSummary;
 import dev.sweetshop.order.CheckoutService;
 import dev.sweetshop.order.CustomerOrder;
 import dev.sweetshop.order.OrderService;
 import dev.sweetshop.product.ProductService;
+import dev.sweetshop.user.ShopUserDetails;
 import dev.sweetshop.user.UserAccount;
 import dev.sweetshop.user.UserService;
-import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,7 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.util.List;
+import java.util.UUID;
 
 @Controller
 public class PageController {
@@ -57,21 +58,20 @@ public class PageController {
     }
 
     @GetMapping("/cart")
-    public String cart(Authentication authentication, Model model) {
-        UserAccount user = me(authentication);
-        List<CartLine> lines = cartService.lines(user);
-        model.addAttribute("lines", lines);
-        model.addAttribute("total", cartService.total(user));
+    public String cart(@AuthenticationPrincipal ShopUserDetails principal, Model model) {
+        CartSummary summary = cartService.summary(me(principal));
+        model.addAttribute("lines", summary.lines());
+        model.addAttribute("total", summary.total());
         return "cart";
     }
 
     @PostMapping("/cart/add")
     public String addToCart(@RequestParam Long productId,
                             @RequestParam(defaultValue = "1") int quantity,
-                            Authentication authentication,
+                            @AuthenticationPrincipal ShopUserDetails principal,
                             RedirectAttributes redirectAttributes) {
         try {
-            cartService.add(me(authentication), productId, quantity);
+            cartService.add(me(principal), productId, quantity);
             redirectAttributes.addFlashAttribute("success", "Товар добавлен в корзину");
         } catch (ShopException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
@@ -82,10 +82,10 @@ public class PageController {
     @PostMapping("/cart/update")
     public String updateCartItem(@RequestParam Long itemId,
                                  @RequestParam int quantity,
-                                 Authentication authentication,
+                                 @AuthenticationPrincipal ShopUserDetails principal,
                                  RedirectAttributes redirectAttributes) {
         try {
-            cartService.update(me(authentication), itemId, quantity);
+            cartService.update(me(principal), itemId, quantity);
         } catch (ShopException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
         }
@@ -94,37 +94,41 @@ public class PageController {
 
     @PostMapping("/cart/remove")
     public String removeCartItem(@RequestParam Long itemId,
-                                 Authentication authentication) {
-        cartService.remove(me(authentication), itemId);
+                                 @AuthenticationPrincipal ShopUserDetails principal) {
+        cartService.remove(me(principal), itemId);
         return "redirect:/cart";
     }
 
     @PostMapping("/cart/clear")
-    public String clearCart(Authentication authentication) {
-        cartService.clear(me(authentication));
+    public String clearCart(@AuthenticationPrincipal ShopUserDetails principal) {
+        cartService.clear(me(principal));
         return "redirect:/cart";
     }
 
     @GetMapping("/checkout")
-    public String checkout(Authentication authentication, Model model) {
-        UserAccount user = me(authentication);
-        List<CartLine> lines = cartService.lines(user);
-        if (lines.isEmpty()) {
+    public String checkout(@AuthenticationPrincipal ShopUserDetails principal, Model model) {
+        UserAccount user = me(principal);
+        CartSummary summary = cartService.summary(user);
+        if (summary.lines().isEmpty()) {
             return "redirect:/cart";
         }
-        model.addAttribute("lines", lines);
-        model.addAttribute("total", cartService.total(user));
+        model.addAttribute("lines", summary.lines());
+        model.addAttribute("total", summary.total());
         model.addAttribute("cards", cardService.findByUser(user));
+        // Ключ идемпотентности на одну форму: повторная отправка не создаст второй заказ.
+        model.addAttribute("checkoutKey", UUID.randomUUID().toString());
         return "checkout";
     }
 
     @PostMapping("/checkout/pay")
     public String pay(@RequestParam Long cardId,
-                      Authentication authentication,
+                      @RequestParam(required = false) String checkoutKey,
+                      @AuthenticationPrincipal ShopUserDetails principal,
                       RedirectAttributes redirectAttributes) {
         try {
-            CustomerOrder order = checkoutService.checkout(me(authentication), cardId);
-            return "redirect:/orders/" + order.getId() + "?paid";
+            CustomerOrder order = checkoutService.checkout(me(principal), cardId, checkoutKey);
+            redirectAttributes.addFlashAttribute("justPaid", true);
+            return "redirect:/orders/" + order.getId();
         } catch (ShopException exception) {
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
             return "redirect:/checkout";
@@ -132,18 +136,33 @@ public class PageController {
     }
 
     @GetMapping("/orders")
-    public String orders(Authentication authentication, Model model) {
-        model.addAttribute("orders", orderService.findByUser(me(authentication)));
+    public String orders(@AuthenticationPrincipal ShopUserDetails principal, Model model) {
+        model.addAttribute("orders", orderService.findByUser(me(principal)));
         return "orders";
     }
 
     @GetMapping("/orders/{id}")
-    public String order(@PathVariable Long id, Authentication authentication, Model model) {
-        model.addAttribute("order", orderService.require(me(authentication), id));
+    public String order(@PathVariable Long id,
+                        @AuthenticationPrincipal ShopUserDetails principal,
+                        Model model) {
+        model.addAttribute("order", orderService.require(me(principal), id));
         return "order";
     }
 
-    private UserAccount me(Authentication authentication) {
-        return userService.require(authentication.getName());
+    @PostMapping("/orders/{id}/cancel")
+    public String cancelOrder(@PathVariable Long id,
+                              @AuthenticationPrincipal ShopUserDetails principal,
+                              RedirectAttributes redirectAttributes) {
+        try {
+            orderService.cancel(me(principal), id);
+            redirectAttributes.addFlashAttribute("success", "Заказ отменён, деньги вернулись на карту");
+        } catch (ShopException exception) {
+            redirectAttributes.addFlashAttribute("error", exception.getMessage());
+        }
+        return "redirect:/orders/" + id;
+    }
+
+    private UserAccount me(ShopUserDetails principal) {
+        return userService.reference(principal.id());
     }
 }

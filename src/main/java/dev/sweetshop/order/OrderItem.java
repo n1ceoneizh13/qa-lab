@@ -25,6 +25,9 @@ public class OrderItem {
     @JoinColumn(name = "order_id", nullable = false)
     private CustomerOrder customerOrder;
 
+    @Column(name = "product_id", nullable = false)
+    private Long productId;
+
     @Column(nullable = false, length = 80)
     private String productName;
 
@@ -40,8 +43,10 @@ public class OrderItem {
     protected OrderItem() {
     }
 
-    OrderItem(CustomerOrder customerOrder, String productName, BigDecimal unitPrice, int quantity) {
+    OrderItem(CustomerOrder customerOrder, Long productId, String productName,
+              BigDecimal unitPrice, int quantity) {
         this.customerOrder = customerOrder;
+        this.productId = productId;
         this.productName = productName;
         this.unitPrice = unitPrice;
         this.quantity = quantity;
@@ -50,6 +55,10 @@ public class OrderItem {
 
     public Long getId() {
         return id;
+    }
+
+    public Long getProductId() {
+        return productId;
     }
 
     public String getProductName() {
