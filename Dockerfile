@@ -12,7 +12,7 @@ COPY --chown=gradle:gradle src ./src
 RUN gradle bootJar --no-daemon -x test
 
 # ---------- runtime ----------
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 
 RUN addgroup -S shop && adduser -S shop -G shop
 WORKDIR /app
